@@ -1,9 +1,12 @@
 # Makefile
 
+# Services démarrés par make (ajoutez streamlit si vous faites l'interface optionnelle)
+SERVICES = auth main
+
 .PHONY: up down build rebuild logs test tests requirements
 
 up:
-	docker compose up -d auth main streamlit
+	docker compose up -d $(SERVICES)
 
 down:
 	docker compose down
@@ -13,8 +16,8 @@ build:
 
 rebuild:
 	docker compose down
-	docker compose build
-	docker compose up -d
+	docker compose build $(SERVICES)
+	docker compose up -d $(SERVICES)
 
 logs:
 	docker compose logs -f --tail=50
