@@ -40,7 +40,7 @@ python-dotenv = "1.2.3"
 
 ```txt
 exam_Langchain/
-├── .env
+├── .env.example
 ├── .python-version
 ├── pyproject.toml
 ├── Makefile
@@ -84,16 +84,23 @@ L'implémentation doit inclure :
 - un modèle principal, utilisé par défaut pour toutes les requêtes
 - une récupération des clés API depuis le fichier `.env`
 
+Le dépôt fournit un modèle. Copiez-le, puis ajoutez votre clé Groq dans `.env`, que git ignore :
+
+```bash
+cp .env.example .env
+```
+
 Exemple de variables d'environnement :
 
 ```env
 GROQ_API_KEY="your_api_key"
 CHAT_MODEL="groq:openai/gpt-oss-120b"
-LANGSMITH_TRACING=true
+LANGSMITH_TRACING=false
 LANGSMITH_API_KEY=<your_api_key>
 LANGSMITH_PROJECT=exam_langchain
 ```
 
+Passez `LANGSMITH_TRACING` à `true` une fois une vraie clé LangSmith renseignée. Avec une clé fictive, chaque trace échoue avec une erreur dans les logs.
 
 ### Les Prompts (`src/prompts/prompts.py`)
 
@@ -251,11 +258,14 @@ Services attendus :
 - **main** : l'API principale
 - **streamlit** : l'interface utilisateur si vous choisissez de l'ajouter
 
+Dans `docker-compose.yml`, complétez les services `auth` et `main`. Le service `streamlit` est commenté : le projet démarre donc sans lui.
+Si vous ajoutez l'interface, décommentez ce service, complétez-le, puis ajoutez `streamlit` à la variable `SERVICES` en haut du `Makefile`.
+
 ### Makefile
 
 Chaque service dispose de son propre `Dockerfile` et de ses dépendances.
 
-Le Makefile doit centraliser toutes les commandes utiles au projet. Lse déploiement complet du projet ne doit nécessiter qu’une seule commande :
+Le Makefile doit centraliser toutes les commandes utiles au projet. Le déploiement complet du projet ne doit nécessiter qu’une seule commande :
 
 ```bash
 make
@@ -272,7 +282,7 @@ Il doit notamment contenir :
 - les commandes principales du `Makefile`
 - la liste des endpoints disponibles et des ports
 
-### Tests à réaliser (make tests)
+### Tests à réaliser
 
 Instructions minimales à prévoir pour vérifier que l'API fonctionne correctement :
 
@@ -285,12 +295,46 @@ Instructions minimales à prévoir pour vérifier que l'API fonctionne correctem
 - chat avec mémoire
 - affichage de l'historique
 
+#### Tests automatiques (`make tests`)
+
+Le dépôt fournit des tests dans `tests/`. Lancez-les avec :
+
+```bash
+make tests
+```
+
+Ils appellent directement votre code : ils ne passent que si vous respectez ces noms :
+
+| Fichier | Noms attendus |
+|---|---|
+| `src/api/authentification/auth.py` | `app`, `User` (avec un champ `username`), `fake_users_db` (un dictionnaire) |
+| `src/api/assistant/main.py` | `app`, `get_current_user`, `get_analysis_chain`, `get_test_chain`, `get_explain_test_chain`, `get_chat_agent` |
+| `src/memory/memory.py` | `clear_history()` |
+
+Les fonctions `get_..._chain` et `get_chat_agent` ne prennent aucun argument. Écrivez-les dans `src/core/chains.py`, puis importez-les dans `main.py` avec `from core.chains import ...`.
+
+Les tests vérifient aussi ces routes :
+
+| Route | Corps JSON | Réponse |
+|---|---|---|
+| `POST /signup` | `{"username", "password"}` | `{"username"}`, ou une erreur `400` si l'utilisateur existe déjà |
+| `POST /login` | `{"username", "password"}` | `{"access_token"}` |
+| `GET /me` | aucun, jeton dans l'en-tête | `{"username"}` |
+| `POST /analyze` | `{"code"}` | `{"is_optimal", "issues", "suggestions"}` |
+| `POST /full_pipeline` | `{"code"}` | `{"analysis", "test", "explanation"}`, ou `{"error": "Code non optimal", "analysis"}` si le code n'est pas optimal |
+| `POST /chat` | `{"input"}` | `{"response"}` |
+| `GET /history` | aucun, jeton dans l'en-tête | `{"history": [...]}`, une liste de messages avec un champ `content` |
+
+Ici, `/history` est une route `GET` : l'utilisateur vient du jeton, contrairement au chapitre 5, où l'identifiant était envoyé dans une requête `POST`.
+Le message `Code non optimal` doit être repris à l'identique.
+Certains tests appellent le vrai modèle : `.env` doit donc contenir une clé Groq valide.
+
 ## Rappels et conseils
 
 Avant de commencer, gardez en tête les points suivants :
 
 - **Organisation** : respectez scrupuleusement la structure fournie
-- **Variables d'environnement** : ne mettez jamais vos clés en clair dans le code
+- **Variables d'environnement** : ne mettez jamais vos clés en clair dans le code, et ne commitez jamais `.env`
 - **Prompts** : utilisez les bons placeholders pour injecter les informations utiles
 - **Schémas structurés** : utilisez-les pour fiabiliser les sorties du modèle
 - **Mémoire** : utilisez un identifiant clair pour éviter de mélanger les historiques

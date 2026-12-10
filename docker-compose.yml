@@ -17,15 +17,17 @@ services:
     env_file:
       - .env
 
-  streamlit:
-
-    ports:
-      - "8501:8501"
-    depends_on:
-      - auth
-      - main
-    networks:
-      - app_network
+  # Optionnel / optional: décommentez et complétez ce service si vous ajoutez l'interface,
+  # puis ajoutez streamlit à SERVICES dans le Makefile.
+  # streamlit:
+  #
+  #   ports:
+  #     - "8501:8501"
+  #   depends_on:
+  #     - auth
+  #     - main
+  #   networks:
+  #     - app_network
 
   tests:
     build:
